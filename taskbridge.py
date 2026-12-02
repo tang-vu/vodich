@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import shlex
 import sys
 import time
 from typing import Any
@@ -49,6 +50,36 @@ HTTP_METHODS = ("GET", "POST", "DELETE", "PUT", "PATCH", "HEAD", "OPTIONS")
 MAX_FINAL_CHARS = 1_000_000
 # write_file sends a larger file in parts of this size, under MAX_WRITE_BYTES
 WRITE_CHUNK = 4 << 20
+
+# Larger source documents are staged in private, task-owned parts. The 4 GiB
+# serve container also needs memory for PDF decoding and model message history.
+SOURCE_LIMIT = 128 << 20
+SOURCE_PART = 8 << 20
+SPLIT_SOURCE = """
+import os, pathlib, shutil, stat, sys, tempfile
+path, size, part_size = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+with open(path, "rb") as src:
+    before = os.fstat(src.fileno())
+    if not stat.S_ISREG(before.st_mode) or before.st_size != size:
+        raise ValueError("source size changed or source is not a regular file")
+    folder = pathlib.Path(tempfile.mkdtemp(prefix="vodich-source-", dir="/tmp"))
+    try:
+        for i, offset in enumerate(range(0, size, part_size)):
+            length = min(part_size, size-offset)
+            data = src.read(length)
+            if len(data) != length:
+                raise ValueError("source changed during transfer")
+            (folder / str(i)).write_bytes(data)
+        after = os.fstat(src.fileno())
+        if (before.st_mtime_ns, before.st_ctime_ns) != (after.st_mtime_ns, after.st_ctime_ns):
+            raise ValueError("source changed during transfer")
+    except BaseException:
+        shutil.rmtree(folder)
+        raise
+    print(folder)
+"""
+
+
 class Cancelled(Exception):  # pylint: disable=g-bad-exception-name
   """Raised when the evaluator cancels the task or closes the connection."""
 
@@ -228,19 +259,42 @@ class Session:
       Raw bytes of the file.
 
     Raises:
-      TaskError: If the read fails or the file exceeds the 10 MB single-read
-        limit.
+      TaskError: If the read fails or exceeds the in-memory source budget.
       Cancelled: If the session is cancelled while waiting.
     """
     result = await self.read_result(path)
     if not result.get("ok"):
       raise TaskError(result.get("error"))
     if result.get("truncated"):
-      raise TaskError(
-          f"{path} is {result.get('size')} bytes, over the 10 MB a read"
-          " returns; read it in parts"
-      )
+      size = result.get("size")
+      if type(size) is not int or not 0 < size <= SOURCE_LIMIT:
+        raise TaskError("extract the needed pages or range in the task container first")
+      del result
+      return await self._read_parts(path, size)
     return base64.b64decode(result["content_b64"])
+
+  async def _read_parts(self, path: str, size: int) -> bytes:
+    command = shlex.join(["python3", "-c", SPLIT_SOURCE, path, str(size), str(SOURCE_PART)])
+    result = await self.exec(command)
+    directory = result.get("output", "").strip()
+    if result.get("exit_code") != 0 or not re.fullmatch(r"/tmp/vodich-source-[a-zA-Z0-9_-]+", directory):
+      raise TaskError("could not stage this source; extract the requested page or range in the task container")
+    parts = [f"{directory}/{i}" for i in range((size + SOURCE_PART - 1) // SOURCE_PART)]
+    try:
+      data = bytearray()
+      for part in parts:
+        reply = await self.read_result(part)
+        if not reply.get("ok") or reply.get("truncated"):
+          raise TaskError("incomplete source part; retry the source read")
+        block = base64.b64decode(reply["content_b64"], validate=True)
+        if len(block) != min(SOURCE_PART, size - len(data)):
+          raise TaskError("source part has unexpected length")
+        data.extend(block)
+      return bytes(data)
+    finally:
+      if not self.cancelled.is_set():
+        # Remove only the part files created for this read.
+        await self.exec(shlex.join(["rm", "-f", "--", *parts]) + " && " + shlex.join(["rmdir", "--", directory]))
 
   async def read_result(self, path: str) -> dict[str, Any]:
     """Sends a `read_file` request and returns the raw evaluator result.

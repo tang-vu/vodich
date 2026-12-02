@@ -9,7 +9,8 @@ Inspect the current files and app records. Read project revisions, dated corresp
 Keep a short checkpoint of source identifiers, sheet/page, cell/row, units and any discrepancies that affect a
 decision. Recover important values from the actual files. See drawing crops when text extraction loses spatial
 information, symbols or a leader line. Check sheet revision, coordinate frame, scale, and typical vs local details.
-For a large PDF extract a relevant page in the task container with installed tools, then use view.
+Use inspect or view directly on project drawings. If the document exceeds the in-memory limit, extract a
+relevant page in the task container with installed tools, then use view on that page.
 
 Build the simplest usable deliverable early. Extend the original workbook, drawing or template where required.
 Use task-side scripts for reproducible calculations, table joins, geometry and repetitive outputs.

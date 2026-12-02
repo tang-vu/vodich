@@ -132,8 +132,8 @@ BASE = [
 ]
 INSPECT = function(
     "inspect",
-    "Read addressed excerpts from PDF, XLSX, DOCX, CSV or text. For large "
-    "files split in the task container. Without a sheet name, an XLSX returns its sheet index.",
+    "Read addressed excerpts from PDF, XLSX, DOCX, CSV or text, including multi-sheet drawing sets. "
+    "Without a sheet name, an XLSX returns its sheet index.",
     {
         "path": STR,
         "query": field("string", "Optional literal search text"),

@@ -20,7 +20,7 @@ from inspect_outputs import check
 from model import Model
 from options_table import rank
 from sources import extract
-from taskbridge import MCPClient, _session
+from taskbridge import MCPClient, Session, TaskError, _session
 from workspace import Workspace, calculation_command, preview
 
 
@@ -46,6 +46,42 @@ def action(name, **args):
 
 
 class HarnessChecks(unittest.IsolatedAsyncioTestCase):
+    async def test_multipart_source_keeps_bytes_and_cleans_interrupted_read(self):
+        session = Session(None, {"instruction": "Inspect the source."})
+        original = b"0123456789abcdef"
+        staged = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "drawing 'rev 2'.pdf")
+            path.write_bytes(original)
+            path.chmod(0o400)
+
+            async def command(script):
+                proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+                if proc.stdout:
+                    staged.append(Path(proc.stdout.strip()))
+                return {"exit_code": proc.returncode, "output": proc.stdout + proc.stderr}
+
+            async def read(name):
+                raw = Path(name).read_bytes()
+                return {"ok": True, "size": len(raw), "truncated": len(raw) > 7,
+                        "content_b64": base64.b64encode(raw[:7]).decode()}
+
+            with patch.object(session, "exec", side_effect=command), patch("taskbridge.SOURCE_PART", 7):
+                with patch.object(session, "read_result", side_effect=read):
+                    self.assertEqual(await session.read_file(str(path)), original)
+
+                async def fault(name):
+                    if name.endswith("/1"):
+                        return {"ok": False}
+                    return await read(name)
+
+                with patch.object(session, "read_result", side_effect=fault), self.assertRaises(TaskError):
+                    await session.read_file(str(path))
+
+            self.assertEqual(len(staged), 2)
+            self.assertTrue(all(not directory.exists() for directory in staged))
+            self.assertEqual(path.read_bytes(), original)
+
     async def test_protocol_rejects_missing_output_and_reopens_after_repair(self):
         replies = [
             action("deliver", paths=["sizing.json"], summary="Design summary"),
