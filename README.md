@@ -45,6 +45,19 @@ PYTHONPATH="$PWD:../ple" uv run --no-project --python 3.12 --with-requirements r
   --with pyyaml --with python-dotenv python study/fan_trial.py
 ~~~
 
+### Local fan selection trial
+
+Both runs used quantized weights (`Q4_K_M`), the same four-row catalog, and adaptive review on an RTX 3060. The four checks compare the saved JSON against an independent calculation. Each model ran once. The reasoner budgets were 512 tokens for Qwen3‑4B and 2,048 for Qwen3.5‑9B, so these results describe the two configurations together with their inference settings.
+
+| Configuration | Checks passed | Reported power | Reported three-year cost | Evaluator requests |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3‑4B | 0/4 | 1,397.59 kW | $2,073,728.92 | 13 |
+| Qwen3.5‑9B | 4/4 | 1.4684 kW | $4,026.10 | 14 |
+
+The 4B run selected M4 and changed two required JSON field names. The 9B run selected M2 and rejected M3 because its 595 Pa capacity fell below the 609 Pa minimum. Its motor input follows from 2.0 m³/s × 580 Pa ÷ 0.79 = 1,468.35 W. This synthetic task carries zero weight in the official PLE score.
+
+### Dev-set comparison
+
 For a controlled ablation, use a second checkout of the same commit. Add `env: {VODICH_REVIEW: "off"}` to its submission specification. The default is `adaptive`. Keep the model, judge, task revision, seed conditions where provided and trial concurrency the same. Run both entries on the full dev set and keep each run's original results and manifest in its own checkout. Use a separate model configuration for the cross-family comparison. The target entry receives only its own artifacts.
 
 `study/figures.py` renders the architecture figure alone, or the three writeup figures together from official run results. The horizontal cost axis uses mean agent minutes per task. Document monetary inference costs separately when prices and token usage are available. For the failure chart, examine the final candidate's dev traces and provide a JSON mapping from each task receiving partial or zero credit to its primary `cause` and a short `evidence` reference. Unmeasured tasks are counted separately. The last named run is the candidate.
