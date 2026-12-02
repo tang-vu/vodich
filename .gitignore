@@ -1,0 +1,10 @@
+[Aa][Gg][Ee][Nn][Tt]*.[Mm][Dd]
+[Cc][Ll][Aa][Uu][Dd][Ee]*.[Mm][Dd]
+[Gg][Ee][Mm][Ii][Nn][Ii]*.[Mm][Dd]
+.ple-kit/
+.local/
+.env
+*.env
+.venv/
+__pycache__/
+*.pyc
