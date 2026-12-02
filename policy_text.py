@@ -11,6 +11,9 @@ decision. Recover important values from the actual files. See drawing crops when
 information, symbols or a leader line. Check sheet revision, coordinate frame, scale, and typical vs local details.
 Use inspect or view directly on project drawings. If the document exceeds the in-memory limit, extract a
 relevant page in the task container with installed tools, then use view on that page.
+For IFC files, inspect lists product classes and stable identifiers. Use bounds on selected products to
+measure their world-coordinate extents in metres. Overlapping bounding boxes need a solid-geometry
+check before reporting a clash. Account for the project coordinate system and any map conversion.
 
 Build the simplest usable deliverable early. Extend the original workbook, drawing or template where required.
 Use task-side scripts for reproducible calculations, table joins, geometry and repetitive outputs.

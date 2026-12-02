@@ -3,6 +3,7 @@
 import ast
 import json
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
@@ -47,8 +48,21 @@ def inspect_file(name):
                 return "missing PDF trailer"
     elif suffix == ".ifc":
         with path.open("rb") as stream:
-            if b"ISO-10303-21" not in stream.read(2048):
+            if not re.search(rb"(?<![\w-])ISO-10303-21;", stream.read(2048), re.I):
                 return "missing IFC exchange header"
+            marker = b"END-ISO-10303-21;"
+            stream.seek(max(0, path.stat().st_size - 65536))
+            if marker not in stream.read().upper():
+                # A signed exchange or trailing comments can extend past the tail window.
+                stream.seek(0)
+                overlap = b""
+                for part in iter(lambda: stream.read(65536), b""):
+                    block = overlap + part.upper()
+                    if marker in block:
+                        break
+                    overlap = block[-(len(marker) - 1):]
+                else:
+                    return "missing IFC exchange terminator"
     return None
 
 

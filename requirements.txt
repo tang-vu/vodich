@@ -1,4 +1,5 @@
 httpx==0.28.1
+ifcopenshell==0.8.5
 openpyxl==3.1.5
 Pillow==11.3.0
 pypdfium2==4.30.0

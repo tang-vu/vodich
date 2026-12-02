@@ -6,8 +6,11 @@ import base64
 import io
 import json
 import math
+import os
 import re
 import shlex
+import sys
+import tempfile
 from contextlib import closing
 from pathlib import Path
 
@@ -132,12 +135,13 @@ BASE = [
 ]
 INSPECT = function(
     "inspect",
-    "Read addressed excerpts from PDF, XLSX, DOCX, CSV or text, including multi-sheet drawing sets. "
-    "Without a sheet name, an XLSX returns its sheet index.",
+    "Read PDF, XLSX, DOCX, CSV or text with source locations. XLSX without a sheet lists sheets. "
+    "IFC lists products. Filter by type, name, tag, GUID or #STEP ID. Use next_start to page.",
     {
         "path": STR,
         "query": field("string", "Optional literal search text"),
-        "start": field("integer", "First PDF page, row, paragraph or line (1-based)"),
+        "start": field("integer", "First PDF page, row, paragraph, line or matching IFC product (1-based)"),
+        "bounds": field("boolean", "IFC only. Measure XYZ bounds in metres for up to eight matched products."),
         "sheet": STR,
         "cells": field("string", "Optional workbook range, e.g. B2:F30"),
     },
@@ -168,6 +172,37 @@ def clip(text, size=17500):
         + "\n[… middle omitted; select a narrower range …]\n"
         + text[-size // 3 :]
     )
+
+
+async def inspect_ifc(data, args):
+    # A native geometry failure must leave the evaluator session available for other tools.
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory, "model.ifc")
+        await asyncio.to_thread(source.write_bytes, data)
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, str(Path(__file__).with_name("ifc_source.py")), str(source),
+            args.get("query", ""), str(max(1, int(args.get("start", 1)))),
+            "1" if args.get("bounds") else "0",
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            env={**os.environ, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+        )
+        try:
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=90)
+        except TimeoutError:
+            raise ValueError(
+                "IFC inspection timed out. Select one product or inspect the file in the task container."
+            ) from None
+        finally:
+            if proc.returncode is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                await proc.communicate()
+        if proc.returncode:
+            detail = stderr.decode(errors="replace").strip()[-500:]
+            raise ValueError(f"IFC inspection failed (exit {proc.returncode}). {detail}")
+        return stdout.decode().strip()
 
 
 def calculation_command(code):
@@ -388,7 +423,10 @@ class Workspace:
         self.calls += 1
         if name == "inspect":
             data = await self.session.read_file(args["path"])
-            text = await asyncio.to_thread(extract, data, args["path"], args)
+            if Path(args["path"]).suffix.lower() == ".ifc":
+                text = await inspect_ifc(data, args)
+            else:
+                text = await asyncio.to_thread(extract, data, args["path"], args)
             self.observations += 1
             return clip(text), []
         if name in {"shell", "calculate", "rank_options"}:

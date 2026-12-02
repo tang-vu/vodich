@@ -46,6 +46,27 @@ def action(name, **args):
 
 
 class HarnessChecks(unittest.IsolatedAsyncioTestCase):
+    async def test_ifc_reads_project_units_nested_placement_and_missing_geometry(self):
+        fixture = Path(__file__).with_name("placed-wall.ifc")
+        session = AsyncMock()
+        session.read_file.return_value = fixture.read_bytes()
+        workspace = Workspace(session)
+        report, _ = await workspace.act("inspect", {"path": "wall.IFC", "bounds": True})
+        model = json.loads(report)
+        self.assertEqual(model["product_counts"], {"IfcWall": 2})
+        wall, proposed = model["products"]
+        self.assertEqual(wall["tag"], "W01")
+        for actual, expected in zip(wall["min_m"] + wall["max_m"], [9.4, 21, 0, 9.6, 23, 3], strict=True):
+            self.assertAlmostEqual(actual, expected)
+        self.assertIn("geometry_issue", proposed)
+        report, _ = await workspace.act("inspect", {"path": "wall.IFC", "query": "#20"})
+        self.assertEqual([p["tag"] for p in json.loads(report)["products"]], ["W02"])
+        self.assertIsNone(check([str(fixture)])[0]["issue"])
+        with tempfile.TemporaryDirectory() as tmp:
+            partial = Path(tmp, "truncated.ifc")
+            partial.write_bytes(fixture.read_bytes().split(b"END-ISO")[0])
+            self.assertIn("terminator", check([str(partial)])[0]["issue"])
+
     async def test_multipart_source_keeps_bytes_and_cleans_interrupted_read(self):
         session = Session(None, {"instruction": "Inspect the source."})
         original = b"0123456789abcdef"
