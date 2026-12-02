@@ -70,7 +70,7 @@ uv run --no-project --with matplotlib==3.10.7 python study/figures.py --out ../w
   --causes ../study-notes/causes.json
 ~~~
 
-The competition selects finalists from a Kaggle Writeup and awards prizes on the hidden performance–cost frontier. Dev results and local tests provide different evidence. [Kaggle evaluation](https://www.kaggle.com/competitions/physical-engineerings-last-exam/overview/evaluation)
+The [writeup draft](study/writeup.md) records the local measurements. The [gallery cover](study/media/cover.png) comes from the dimensions of the original IFC test model and can be regenerated with `python -m study.cover` in an environment containing the project requirements and Matplotlib. The competition selects finalists from a Kaggle Writeup and awards prizes on the hidden performance–cost frontier. [Kaggle evaluation](https://www.kaggle.com/competitions/physical-engineerings-last-exam/overview/evaluation)
 
 ## License
 

@@ -1,4 +1,4 @@
-"""Render the competition cover and produce paired figures from official PLE results."""
+"""Render the architecture diagram and produce paired figures from official PLE results."""
 
 import argparse
 import json

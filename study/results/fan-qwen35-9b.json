@@ -1,0 +1,27 @@
+{
+  "model": "qwen3.5-9b",
+  "review": "adaptive",
+  "elapsed_s": 345.8,
+  "status": "completed",
+  "usage": {
+    "input_tokens": 96342,
+    "output_tokens": 12963,
+    "cache_read_tokens": 83420
+  },
+  "requests": 14,
+  "delivered": {
+    "unit": "M2",
+    "power_kw": 1.4684,
+    "total_cost_usd": 4026.1,
+    "rejected": [
+      "M3"
+    ],
+    "governing_decision": "Selected M2 for lowest 3-year total cost of $4026.10"
+  },
+  "checks": {
+    "unit": true,
+    "power": true,
+    "cost": true,
+    "rejected": true
+  }
+}

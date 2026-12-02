@@ -1,0 +1,26 @@
+{
+  "model": "qwen3-4b",
+  "review": "adaptive",
+  "elapsed_s": 170.8,
+  "status": "completed",
+  "usage": {
+    "input_tokens": 56060,
+    "output_tokens": 10777,
+    "cache_read_tokens": 47643
+  },
+  "requests": 13,
+  "delivered": {
+    "selected_unit": "M4",
+    "power_kw": 1397.59,
+    "total_cost_usd": 2073728.92,
+    "rejected_units": [
+      "M3"
+    ]
+  },
+  "checks": {
+    "unit": false,
+    "power": false,
+    "cost": false,
+    "rejected": false
+  }
+}
